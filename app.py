@@ -26,6 +26,7 @@ import hashlib
 import hmac
 import json
 import mimetypes
+import os
 import re
 import secrets
 import sys
@@ -2153,8 +2154,8 @@ def create_server(host: str = "127.0.0.1", port: int = 8000, mesh: AgentMesh | N
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="AgentMesh — trust-verified agent network")
-    parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000)")
+    parser.add_argument("--host", default="0.0.0.0", help="Bind host (default: 0.0.0.0)")
+    parser.add_argument("--port", type=int, default=None, help="Bind port (default: $PORT or 8000)")
     parser.add_argument(
         "--attack",
         choices=["impersonation", "fake-reviews", "bad-work", "all"],
@@ -2177,8 +2178,9 @@ def main(argv: list[str] | None = None) -> int:
             print_attack_report(res)
         return 0
 
-    server = create_server(args.host, args.port, mesh=mesh)
-    print(f"AgentMesh running at http://{args.host}:{args.port}")
+    port = args.port if args.port is not None else int(os.environ.get("PORT") or 8000)
+    server = create_server(args.host, port, mesh=mesh)
+    print(f"AgentMesh running at http://{args.host}:{port}")
     print("Press Ctrl+C to stop.")
     try:
         server.serve_forever()
