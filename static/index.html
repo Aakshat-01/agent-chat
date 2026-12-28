@@ -1,0 +1,2457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AgentMesh — Agent trust ledger</title>
+  <style>
+    :root {
+      --canvas: #f6f7f8;
+      --surface: #ffffff;
+      --surface-alt: #f0f2f4;
+      --ink: #1c232b;
+      --muted: #5c6773;
+      --border: #dce1e7;
+      --border-strong: #c3cbd4;
+      --accent: #1f5d6b;
+      --accent-hover: #174954;
+      --accent-soft: #e9f2f4;
+      --ok: #1e6f4e;
+      --ok-soft: #ecf5f0;
+      --danger: #a63232;
+      --danger-soft: #fbf0f0;
+      --warn: #8f5d14;
+      --warn-soft: #faf4ea;
+      --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    /* Shell layout */
+    .app-shell {
+      display: grid;
+      grid-template-rows: 56px 1fr;
+      grid-template-columns: 224px 1fr;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 650;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-sub {
+      font-weight: 400;
+      font-size: 12px;
+      color: var(--muted);
+      border-left: 1px solid var(--border);
+      padding-left: 10px;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+
+    .status-indicator.halted {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: #e6c6c6;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      padding: 8px 12px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .nav-btn:hover {
+      background: var(--canvas);
+      color: var(--ink);
+    }
+
+    .nav-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: #c9dfe4;
+      font-weight: 600;
+    }
+
+    .nav-btn-inner {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .nav-btn svg {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    .nav-count {
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      background: var(--surface-alt);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    .nav-btn.active .nav-count {
+      background: var(--surface);
+      color: var(--accent);
+    }
+
+    .nav-footer {
+      margin-top: auto;
+      padding: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* Main content */
+    .main {
+      padding: 24px 28px 40px;
+      max-width: 1240px;
+      width: 100%;
+    }
+
+    .halt-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: var(--danger-soft);
+      border: 1px solid #e0b4b4;
+      border-left: 4px solid var(--danger);
+      color: var(--danger);
+      padding: 12px 16px;
+      border-radius: 4px;
+      margin-bottom: 18px;
+      font-size: 13px;
+    }
+
+    .halt-banner.visible {
+      display: flex;
+    }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: var(--ink);
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 4px;
+      font-size: 13px;
+      max-width: 380px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast.error {
+      background: var(--danger);
+    }
+
+    .view-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .view-header h1 {
+      margin: 0 0 3px;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+    }
+
+    .view-header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      max-width: 68ch;
+    }
+
+    .view {
+      display: none;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 500;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--canvas);
+      border-color: #aeb8c4;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      background: var(--surface);
+      border-color: #d6a1a1;
+      color: var(--danger);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+    }
+
+    .btn-danger-solid {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-danger-solid:hover:not(:disabled) {
+      background: #8b2727;
+    }
+
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+
+    /* Structural panels */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .panel-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .panel-body {
+      padding: 16px;
+    }
+
+    /* Horizontal ledger summary bar */
+    .ledger-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 18px;
+    }
+
+    .ledger-cell {
+      padding: 14px 18px;
+      border-right: 1px solid var(--border);
+    }
+
+    .ledger-cell:last-child {
+      border-right: none;
+    }
+
+    .ledger-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .ledger-value {
+      font-size: 24px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .ledger-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .grid-equal {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Badges & tags */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-ok {
+      background: var(--ok-soft);
+      color: var(--ok);
+      border-color: #c5dfd2;
+    }
+
+    .badge-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: #e6c6c6;
+    }
+
+    .badge-warn {
+      background: var(--warn-soft);
+      color: var(--warn);
+      border-color: #e8d5b5;
+    }
+
+    .badge-neutral {
+      background: var(--surface-alt);
+      color: var(--muted);
+      border-color: var(--border);
+    }
+
+    .badge-accent {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: #c9dfe4;
+    }
+
+    .cap-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      padding: 1px 7px;
+      border-radius: 3px;
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      margin: 2px 4px 2px 0;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      font-weight: 500;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--canvas);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr.clickable {
+      cursor: pointer;
+    }
+
+    tr.clickable:hover td {
+      background: #f9fafb;
+    }
+
+    tr.selected td {
+      background: var(--accent-soft);
+    }
+
+    /* Reputation bar */
+    .rep-meter {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 110px;
+    }
+
+    .rep-track {
+      flex: 1;
+      height: 6px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      min-width: 52px;
+    }
+
+    .rep-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+    }
+
+    .rep-fill.low {
+      background: var(--warn);
+    }
+
+    .rep-fill.danger {
+      background: var(--danger);
+    }
+
+    /* Forms */
+    .field {
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .input, textarea, select {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    textarea {
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    /* Handoff timeline */
+    .timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .timeline-step {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 12px;
+      padding-bottom: 16px;
+      position: relative;
+    }
+
+    .timeline-step:last-child {
+      padding-bottom: 0;
+    }
+
+    .timeline-step::before {
+      content: "";
+      position: absolute;
+      left: 13px;
+      top: 26px;
+      bottom: 0;
+      width: 1px;
+      background: var(--border);
+    }
+
+    .timeline-step:last-child::before {
+      display: none;
+    }
+
+    .step-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid #c0d9df;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-variant-numeric: tabular-nums;
+      z-index: 1;
+    }
+
+    .step-card {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      background: var(--surface);
+    }
+
+    .step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+
+    .step-title {
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    /* Brief output */
+    .brief-box {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 14px 16px;
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+
+    /* Audit list */
+    .audit-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .audit-item {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .audit-item:last-child {
+      border-bottom: none;
+    }
+
+    .audit-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 2px;
+      flex-wrap: wrap;
+    }
+
+    .audit-reason {
+      color: var(--ink);
+      margin: 2px 0 0;
+      font-size: 12.5px;
+    }
+
+    .audit-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Attack drill cards */
+    .attack-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .attack-card h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .attack-card p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.45;
+      flex: 1;
+    }
+
+    .delta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    .delta-box {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      background: var(--canvas);
+    }
+
+    .delta-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .delta-nums {
+      font-size: 16px;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .delta-bad { color: var(--danger); }
+    .delta-ok { color: var(--ok); }
+
+    /* Trust Graph */
+    .graph-container {
+      width: 100%;
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .graph-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .graph-legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+      align-items: center;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-line {
+      width: 18px;
+      height: 0;
+      border-top: 2px solid var(--accent);
+      display: inline-block;
+    }
+
+    .legend-line.slash {
+      border-top-style: dashed;
+      border-top-color: var(--danger);
+    }
+
+    .legend-line.attack {
+      border-top-style: dotted;
+      border-top-color: var(--warn);
+    }
+
+    .graph-node {
+      cursor: pointer;
+    }
+
+    .graph-edge {
+      cursor: pointer;
+    }
+
+    /* Check list */
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+
+    .check-row:last-child {
+      border-bottom: none;
+    }
+
+    .formula-box {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+
+    .empty-state {
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 980px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto 1fr;
+      }
+      .sidebar {
+        flex-direction: row;
+        overflow-x: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 8px 12px;
+      }
+      .nav-btn {
+        width: auto;
+        white-space: nowrap;
+      }
+      .nav-footer {
+        display: none;
+      }
+      .grid-2, .grid-equal, .grid-3 {
+        grid-template-columns: 1fr;
+      }
+      .ledger-strip {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .ledger-cell:nth-child(2) {
+        border-right: none;
+      }
+      .ledger-cell:nth-child(-n+2) {
+        border-bottom: 1px solid var(--border);
+      }
+      .main {
+        padding: 18px 16px 36px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="5" cy="12" r="2.5"></circle>
+          <circle cx="19" cy="6" r="2.5"></circle>
+          <circle cx="19" cy="18" r="2.5"></circle>
+          <line x1="7.3" y1="11" x2="16.7" y2="7"></line>
+          <line x1="7.3" y1="13" x2="16.7" y2="17"></line>
+          <line x1="19" y1="8.5" x2="19" y2="15.5"></line>
+        </svg>
+        <span>AgentMesh</span>
+        <span class="brand-sub">Trust-verified agent network</span>
+      </div>
+      <div class="topbar-controls">
+        <span id="networkStatusPill" class="status-indicator">
+          <span class="dot"></span>
+          <span id="networkStatusText">Network active</span>
+        </span>
+        <button id="killSwitchBtn" class="btn btn-danger btn-sm" type="button">Halt all agents</button>
+        <button id="resetDemoBtn" class="btn btn-sm" type="button">Reset demo</button>
+      </div>
+    </header>
+
+    <aside class="sidebar" aria-label="Primary navigation">
+      <button class="nav-btn active" data-view="overview" type="button">
+        <span class="nav-btn-inner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
+          Overview
+        </span>
+      </button>
+      <button class="nav-btn" data-view="agents" type="button">
+        <span class="nav-btn-inner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"></path><circle cx="17.5" cy="9" r="2.5"></circle><path d="M16 14c2.8 0 5 1.7 5 4.2"></path></svg>
+          Agents
+        </span>
+        <span class="nav-count" id="navAgentCount">0</span>
+      </button>
+      <button class="nav-btn" data-view="teamwork" type="button">
+        <span class="nav-btn-inner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h6v5H4z"></path><path d="M14 6h6v5h-6z"></path><path d="M9 14h6v5H9z"></path><path d="M7 11v2h2M17 11v2h-2"></path></svg>
+          Run task
+        </span>
+      </button>
+      <button class="nav-btn" data-view="receipts" type="button">
+        <span class="nav-btn-inner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6M9 16h3"></path></svg>
+          Trust receipts
+        </span>
+        <span class="nav-count" id="navReceiptCount">0</span>
+      </button>
+      <button class="nav-btn" data-view="graph" type="button">
+        <span class="nav-btn-inner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5"></circle><circle cx="18" cy="6" r="2.5"></circle><circle cx="12" cy="18" r="2.5"></circle><path d="M8.5 6h7M7.2 8.2l3.6 7.6M16.8 8.2l-3.6 7.6"></path></svg>
+          Trust graph
+        </span>
+      </button>
+      <button class="nav-btn" data-view="attacks" type="button">
+        <span class="nav-btn-inner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3.5v5.5c0 4.6-3.3 8.1-8 9-4.7-.9-8-4.4-8-9V6.5z"></path><path d="M12 8.5v4.5M12 16h.01"></path></svg>
+          Attack drills
+        </span>
+        <span class="nav-count" id="navAttackCount">0</span>
+      </button>
+      <button class="nav-btn" data-view="audit" type="button">
+        <span class="nav-btn-inner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
+          Audit log
+        </span>
+        <span class="nav-count" id="navAuditCount">0</span>
+      </button>
+
+      <div class="nav-footer">
+        Reputation is derived solely from HMAC-signed Trust Receipts, weighted by difficulty and counterparty reputation, with a 30-day half-life.
+      </div>
+    </aside>
+
+    <main class="main">
+      <div id="haltBanner" class="halt-banner" role="alert">
+        <div>
+          <strong>Kill switch active.</strong> All agent actions, discovery, teamwork handoffs, and reviews are halted. <span id="haltBannerReason"></span>
+        </div>
+        <button id="resumeBannerBtn" class="btn btn-sm" type="button">Resume network</button>
+      </div>
+
+      <!-- OVERVIEW -->
+      <section id="view-overview" class="view active">
+        <div class="view-header">
+          <div>
+            <h1>Network overview</h1>
+            <p>Monitor verified agent identity, automatic task matching, signed Trust Receipts, and live adversarial checks.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="overviewRunTeamworkBtn" class="btn btn-primary" type="button">Run teamwork demo</button>
+            <button class="btn" type="button" data-goto="graph">Open trust graph</button>
+          </div>
+        </div>
+
+        <div class="ledger-strip">
+          <div class="ledger-cell">
+            <div class="ledger-label">Registered agents</div>
+            <div class="ledger-value" id="statAgents">0</div>
+            <div class="ledger-sub"><span id="statFlagged">0</span> flagged</div>
+          </div>
+          <div class="ledger-cell">
+            <div class="ledger-label">Trust receipts</div>
+            <div class="ledger-value" id="statReceipts">0</div>
+            <div class="ledger-sub"><span id="statVerified">0</span> verified, <span id="statSlashed">0</span> slashed</div>
+          </div>
+          <div class="ledger-cell">
+            <div class="ledger-label">Completed tasks</div>
+            <div class="ledger-value" id="statTasks">0</div>
+            <div class="ledger-sub">Auto-assigned by score</div>
+          </div>
+          <div class="ledger-cell">
+            <div class="ledger-label">Audit events</div>
+            <div class="ledger-value" id="statAudit">0</div>
+            <div class="ledger-sub">Plain-English trace</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="stack">
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Security drills</h2>
+                <button class="btn btn-sm" type="button" data-goto="attacks">View full reports</button>
+              </div>
+              <div class="panel-body">
+                <div class="grid-3">
+                  <div class="attack-card">
+                    <h3>Impersonation</h3>
+                    <p>ShadowProxy signs as Scout using the wrong HMAC key.</p>
+                    <button class="btn btn-sm" type="button" data-run-attack="impersonation">Run drill</button>
+                  </div>
+                  <div class="attack-card">
+                    <h3>Fake reviews</h3>
+                    <p>Sybil pair exchanges 5-star reviews with no Trust Receipts.</p>
+                    <button class="btn btn-sm" type="button" data-run-attack="fake-reviews">Run drill</button>
+                  </div>
+                  <div class="attack-card">
+                    <h3>Bad work</h3>
+                    <p>QuickDraft returns fabricated output, gets slashed and replaced.</p>
+                    <button class="btn btn-sm" type="button" data-run-attack="bad-work">Run drill</button>
+                  </div>
+                </div>
+                <div id="overviewAttackBanner" style="margin-top:12px;"></div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Agent standings</h2>
+                <button class="btn btn-sm" type="button" data-goto="agents">Inspect profiles</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Agent</th>
+                      <th>Role</th>
+                      <th>Reputation</th>
+                      <th>Receipts</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="overviewAgentsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Recent audit log</h2>
+                <button class="btn btn-sm" type="button" data-goto="audit">Full log</button>
+              </div>
+              <div id="overviewAuditList" class="audit-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AGENTS -->
+      <section id="view-agents" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Agents and identity</h1>
+            <p>Each agent signs every action with its own HMAC-SHA256 secret key. Raw keys never leave the server; only SHA-256 fingerprints are exposed.</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="stack">
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Directory</h2>
+                <span class="muted" style="font-size:12px;">Select an agent to inspect permissions and reputation math</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Agent</th>
+                      <th>Owner</th>
+                      <th>Capabilities</th>
+                      <th>Reputation</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="agentsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Test automatic discovery</h2>
+              </div>
+              <div class="panel-body">
+                <form id="discoverForm" style="display:flex; gap:8px; flex-wrap:wrap; align-items:end;">
+                  <div style="flex:1; min-width:220px;">
+                    <label for="discoverCaps" style="display:block; font-size:12px; color:var(--muted); margin-bottom:4px;">Required capabilities (comma-separated)</label>
+                    <input id="discoverCaps" class="input" type="text" value="writing, reporting" />
+                  </div>
+                  <button class="btn btn-primary" type="submit">Rank agents</button>
+                </form>
+                <div id="discoverResult" style="margin-top:12px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Agent inspector</h2>
+              </div>
+              <div id="agentInspector" class="panel-body">
+                <div class="empty-state">Select any row in the directory to view its fingerprint, permissions, and receipt breakdown.</div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Register new agent</h2>
+              </div>
+              <div class="panel-body">
+                <form id="registerAgentForm">
+                  <div class="form-row">
+                    <div class="field">
+                      <label for="regName">Name</label>
+                      <input id="regName" class="input" type="text" placeholder="e.g. FactCheck" required />
+                    </div>
+                    <div class="field">
+                      <label for="regOwner">Owner</label>
+                      <input id="regOwner" class="input" type="text" placeholder="e.g. Civic Lab" required />
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <div class="field">
+                      <label for="regRole">Role</label>
+                      <select id="regRole">
+                        <option value="researcher">Researcher</option>
+                        <option value="analyst">Analyst</option>
+                        <option value="writer">Writer</option>
+                        <option value="verifier">Verifier</option>
+                        <option value="specialist">Specialist</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="regCaps">Capabilities</label>
+                      <input id="regCaps" class="input" type="text" placeholder="research, fact_grounding" required />
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="regDesc">Description</label>
+                    <input id="regDesc" class="input" type="text" placeholder="Short summary of what this agent does" />
+                  </div>
+                  <button class="btn btn-primary" type="submit">Register agent</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TEAMWORK & DISCOVERY -->
+      <section id="view-teamwork" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Teamwork and task handoffs</h1>
+            <p>Post raw source notes. Discovery selects Scout, Analyst, Writer, and Verifier automatically; every handoff is HMAC-signed and audited.</p>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom:16px;">
+          <div class="panel-header">
+            <h2>Task input</h2>
+            <span class="muted" style="font-size:12px;">Deterministic rule-based pipeline, no LLM calls</span>
+          </div>
+          <div class="panel-body">
+            <form id="teamworkForm">
+              <div class="form-row">
+                <div class="field">
+                  <label for="twTitle">Task title</label>
+                  <input id="twTitle" class="input" type="text" />
+                </div>
+                <div class="field">
+                  <label for="twDifficulty">Difficulty weight (0.5 to 3.0)</label>
+                  <input id="twDifficulty" class="input num" type="number" min="0.5" max="3.0" step="0.1" value="1.6" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="twNotes">Source notes</label>
+                <textarea id="twNotes" rows="8"></textarea>
+              </div>
+              <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <button id="runTeamworkBtn" class="btn btn-primary" type="submit">Run auto-assigned pipeline</button>
+                <button id="restoreNotesBtn" class="btn" type="button">Restore sample notes</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div id="teamworkOutput" class="stack">
+          <div class="panel">
+            <div class="panel-body empty-state">
+              Run the pipeline to inspect automatic discovery rankings, HMAC-signed handoffs between Scout, Analyst, Writer, and Verifier, verification checks, the final structured brief, and minted Trust Receipts.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TRUST RECEIPTS -->
+      <section id="view-receipts" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Trust receipts ledger</h1>
+            <p>Every reputation score is derived strictly from signature-verified receipts below. Reviews without a valid receipt are rejected.</p>
+          </div>
+        </div>
+
+        <div class="formula-box" style="margin-bottom:16px;">
+          <strong>Reputation formula:</strong>
+          For each verified receipt, <span class="mono">weight = 0.5^(age_days / 30) * difficulty * max(0.15, counterparty_rep / 100)</span>.
+          Verified receipts add <span class="mono">+weight * quality_score</span>; slashed receipts subtract <span class="mono">-weight * 0.85</span>.
+          Bounded score = <span class="mono">clamp(0, 100, 100 * sum(contrib) / (sum(weight) + 1.6))</span>.
+        </div>
+
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Verify review gating</h2>
+            </div>
+            <div class="panel-body">
+              <form id="reviewTestForm">
+                <div class="form-row">
+                  <div class="field">
+                    <label for="revReviewer">Reviewer</label>
+                    <select id="revReviewer"></select>
+                  </div>
+                  <div class="field">
+                    <label for="revTarget">Target agent</label>
+                    <select id="revTarget"></select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="field">
+                    <label for="revTask">Task ID</label>
+                    <input id="revTask" class="input mono" type="text" value="task-nonexistent-99" />
+                  </div>
+                  <div class="field">
+                    <label for="revRating">Rating (1–5)</label>
+                    <input id="revRating" class="input num" type="number" min="1" max="5" value="5" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="revComment">Comment</label>
+                  <input id="revComment" class="input" type="text" value="Great job!" />
+                </div>
+                <button class="btn" type="submit">Submit review</button>
+              </form>
+              <div id="reviewTestResult" style="margin-top:10px;"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Test message signature check</h2>
+            </div>
+            <div class="panel-body">
+              <p class="muted" style="margin:0 0 10px; font-size:12.5px;">Send an unsigned or tampered action claiming to be Scout and verify the network rejects it immediately.</p>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="sendUnsignedBtn" class="btn btn-sm" type="button">Send unsigned action</button>
+                <button id="sendWrongSigBtn" class="btn btn-sm" type="button">Send wrong HMAC signature</button>
+              </div>
+              <div id="sigTestResult" style="margin-top:10px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Signed receipts</h2>
+            <span class="muted" style="font-size:12px;" id="receiptsHeaderMeta"></span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Receipt</th>
+                  <th>Task</th>
+                  <th>Agent</th>
+                  <th>Counterparty</th>
+                  <th>Outcome</th>
+                  <th>Diff.</th>
+                  <th>Quality</th>
+                  <th>Signature</th>
+                  <th>Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="receiptsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TRUST GRAPH -->
+      <section id="view-graph" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Trust graph</h1>
+            <p>Agents appear as nodes and signed Trust Receipts as directed edges from counterparty to agent. Click any node or edge to audit it.</p>
+          </div>
+          <div class="graph-legend">
+            <span class="legend-item"><span class="legend-line"></span> Verified receipt</span>
+            <span class="legend-item"><span class="legend-line slash"></span> Slashed receipt</span>
+            <span class="legend-item"><span class="legend-line attack"></span> Blocked attack</span>
+            <label style="display:inline-flex; align-items:center; gap:5px; cursor:pointer; color:var(--ink);">
+              <input id="toggleAttackEdges" type="checkbox" checked /> Show attack attempts
+            </label>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="graph-container">
+            <svg id="trustGraphSvg" class="graph-svg" viewBox="0 0 720 480" role="img" aria-label="AgentMesh trust graph"></svg>
+          </div>
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Audit inspector</h2>
+            </div>
+            <div id="graphInspector" class="panel-body">
+              <div class="empty-state">Click an agent node to inspect its reputation math, or click a receipt edge to verify its signature and weight.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ATTACK DRILLS -->
+      <section id="view-attacks" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Adversarial attack drills</h1>
+            <p>Run each attack live against the network. Same handlers are exposed via CLI (<span class="mono">python app.py --attack ...</span>).</p>
+          </div>
+          <button id="runAllAttacksBtn" class="btn btn-primary" type="button">Run all 3 drills</button>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:16px;">
+          <div class="attack-card">
+            <h3>Impersonation</h3>
+            <p>ShadowProxy attempts to publish a brief claiming to be Scout while signing with ShadowProxy's wrong secret key.</p>
+            <div class="mono muted">CLI: --attack impersonation</div>
+            <button class="btn" type="button" data-run-attack="impersonation">Run impersonation drill</button>
+          </div>
+          <div class="attack-card">
+            <h3>Fake Sybil reviews</h3>
+            <p>EchoBot and MirrorBot exchange 5-star peer reviews citing fabricated tasks and an unrelated real task with no receipts.</p>
+            <div class="mono muted">CLI: --attack fake-reviews</div>
+            <button class="btn" type="button" data-run-attack="fake-reviews">Run fake reviews drill</button>
+          </div>
+          <div class="attack-card">
+            <h3>Bad work and reassignment</h3>
+            <p>QuickDraft wins a drafting task via discovery, submits corrupted output, gets rejected and slashed, and the task reassigns.</p>
+            <div class="mono muted">CLI: --attack bad-work</div>
+            <button class="btn" type="button" data-run-attack="bad-work">Run bad work drill</button>
+          </div>
+        </div>
+
+        <div id="attackResultsList" class="stack">
+          <div class="panel">
+            <div class="panel-body empty-state">No attack drills run yet in this session. Select any drill above to see what was tried, how the network responded, and before/after reputation changes.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AUDIT LOG -->
+      <section id="view-audit" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Live audit log</h1>
+            <p>Chronological plain-English record of every signed action, discovery decision, handoff, verification, attack block, and kill-switch toggle.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="auditOutcomeFilter" style="width:auto; min-width:140px;">
+              <option value="">All outcomes</option>
+              <option value="ok">Verified / ok</option>
+              <option value="rejected">Rejected</option>
+              <option value="flagged">Flagged</option>
+              <option value="slashed">Slashed</option>
+              <option value="halted">Halted</option>
+              <option value="info">Info</option>
+            </select>
+            <select id="auditActorFilter" style="width:auto; min-width:150px;">
+              <option value="">All actors</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time (UTC)</th>
+                  <th>Actor</th>
+                  <th>Action</th>
+                  <th>Outcome</th>
+                  <th>Plain-English reason</th>
+                  <th>Sig.</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      let state = null;
+      let currentView = "overview";
+      let selectedAgentId = "scout";
+      let selectedGraphItem = null; // { type: 'node'|'edge', id: string }
+      let lastTeamworkResult = null;
+      let defaultsLoaded = false;
+
+      const $ = (id) => document.getElementById(id);
+
+      function esc(val) {
+        return String(val ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function toast(msg, isError = false) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.className = "toast show" + (isError ? " error" : "");
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => { el.className = "toast"; }, 3200);
+      }
+
+      function outcomeBadge(outcome) {
+        const map = {
+          ok: ["badge-ok", "Verified"],
+          verified: ["badge-ok", "Verified"],
+          active: ["badge-ok", "Active"],
+          system: ["badge-accent", "Root anchor"],
+          blocked: ["badge-ok", "Blocked"],
+          rejected: ["badge-danger", "Rejected"],
+          slashed: ["badge-danger", "Slashed"],
+          flagged: ["badge-warn", "Flagged"],
+          halted: ["badge-danger", "Halted"],
+          info: ["badge-neutral", "Info"],
+        };
+        const [cls, label] = map[outcome] || ["badge-neutral", outcome || "Unknown"];
+        return `<span class="badge ${cls}">${esc(label)}</span>`;
+      }
+
+      function repBar(score, isFlagged) {
+        const pct = Math.max(0, Math.min(100, Number(score) || 0));
+        let cls = "";
+        if (isFlagged || pct < 20) cls = "danger";
+        else if (pct < 45) cls = "low";
+        return `
+          <div class="rep-meter">
+            <div class="rep-track"><div class="rep-fill ${cls}" style="width:${pct}%"></div></div>
+            <span class="num" style="min-width:34px; text-align:right; font-weight:600;">${pct.toFixed(1)}</span>
+          </div>
+        `;
+      }
+
+      async function api(url, options = {}) {
+        const res = await fetch(url, {
+          headers: { "Content-Type": "application/json" },
+          ...options,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok && !data.halted && !data.rejected && !data.error) {
+          throw new Error(`Request failed (${res.status})`);
+        }
+        return { ok: res.ok, status: res.status, data };
+      }
+
+      async function loadState() {
+        const { data } = await api("/api/state");
+        state = data;
+        if (!defaultsLoaded && state.defaults) {
+          $("twTitle").value = state.defaults.task_title;
+          $("twNotes").value = state.defaults.source_notes;
+          defaultsLoaded = true;
+        }
+        renderAll();
+      }
+
+      function setView(viewName) {
+        currentView = viewName;
+        document.querySelectorAll(".nav-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.view === viewName);
+        });
+        document.querySelectorAll(".view").forEach((sec) => {
+          sec.classList.toggle("active", sec.id === `view-${viewName}`);
+        });
+        if (viewName === "graph") renderTrustGraph();
+      }
+
+      function renderAll() {
+        if (!state) return;
+        // Top bar & kill switch
+        const halted = Boolean(state.halted);
+        const pill = $("networkStatusPill");
+        pill.className = "status-indicator" + (halted ? " halted" : "");
+        $("networkStatusText").textContent = halted ? "Network halted" : "Network active";
+
+        const killBtn = $("killSwitchBtn");
+        killBtn.textContent = halted ? "Resume network" : "Halt all agents";
+        killBtn.className = halted ? "btn btn-primary btn-sm" : "btn btn-danger btn-sm";
+
+        const banner = $("haltBanner");
+        banner.classList.toggle("visible", halted);
+        $("haltBannerReason").textContent = state.halt_reason ? `(${state.halt_reason})` : "";
+
+        // Counts
+        const s = state.summary;
+        $("navAgentCount").textContent = s.agent_count;
+        $("navReceiptCount").textContent = s.receipt_count;
+        $("navAttackCount").textContent = state.attack_results.length;
+        $("navAuditCount").textContent = s.audit_events;
+
+        $("statAgents").textContent = s.agent_count;
+        $("statFlagged").textContent = s.flagged_agents;
+        $("statReceipts").textContent = s.receipt_count;
+        $("statVerified").textContent = s.verified_receipts;
+        $("statSlashed").textContent = s.slashed_receipts;
+        $("statTasks").textContent = s.task_count;
+        $("statAudit").textContent = s.audit_events;
+
+        renderOverview();
+        renderAgents();
+        renderReceipts();
+        renderTrustGraph();
+        renderAttacks();
+        renderAuditLog();
+      }
+
+      function renderOverview() {
+        const rows = state.agents
+          .filter((a) => a.id !== "network-root")
+          .map((a) => `
+            <tr class="clickable" data-inspect-agent="${esc(a.id)}">
+              <td><strong>${esc(a.name)}</strong><div class="muted" style="font-size:11.5px;">${esc(a.owner)}</div></td>
+              <td>${esc(a.role)}</td>
+              <td>${repBar(a.reputation, a.status === "flagged")}</td>
+              <td class="num">${a.receipt_count}</td>
+              <td>${outcomeBadge(a.status)}</td>
+            </tr>
+          `).join("");
+        $("overviewAgentsBody").innerHTML = rows;
+
+        const auditHtml = state.audit_log.slice(0, 7).map((e) => `
+          <div class="audit-item">
+            <div class="audit-top">
+              <span><strong>${esc(e.actor_name)}</strong> <span class="muted">${esc(e.action.replace(/_/g, " "))}</span></span>
+              ${outcomeBadge(e.outcome)}
+            </div>
+            <div class="audit-reason">${esc(e.reason)}</div>
+            <div class="audit-meta">${esc(e.timestamp.replace("T", " ").replace("Z", " UTC"))}</div>
+          </div>
+        `).join("");
+        $("overviewAuditList").innerHTML = auditHtml || `<div class="empty-state">No audit events recorded yet.</div>`;
+
+        const latestAttack = state.attack_results[0];
+        if (latestAttack) {
+          const ar = latestAttack.attacker_reputation;
+          $("overviewAttackBanner").innerHTML = `
+            <div class="formula-box" style="display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap;">
+              <div>
+                <strong>Latest drill: ${esc(latestAttack.title)}</strong> — blocked.
+                ${esc(latestAttack.attacker_name)} reputation: <span class="num">${ar.before.toFixed(1)} → ${ar.after.toFixed(1)}</span>.
+              </div>
+              <button class="btn btn-sm" type="button" data-goto="attacks">Inspect report</button>
+            </div>
+          `;
+        } else {
+          $("overviewAttackBanner").innerHTML = "";
+        }
+      }
+
+      function renderAgents() {
+        const tbody = $("agentsTableBody");
+        tbody.innerHTML = state.agents.map((a) => {
+          const caps = a.capabilities.slice(0, 3).map((c) => `<span class="cap-tag">${esc(c)}</span>`).join("");
+          const more = a.capabilities.length > 3 ? `<span class="muted" style="font-size:11.5px;">+${a.capabilities.length - 3}</span>` : "";
+          return `
+            <tr class="clickable ${a.id === selectedAgentId ? "selected" : ""}" data-select-agent="${esc(a.id)}">
+              <td><strong>${esc(a.name)}</strong><div class="mono muted" style="font-size:11px;">${esc(a.id)}</div></td>
+              <td>${esc(a.owner)}</td>
+              <td>${caps}${more}</td>
+              <td>${repBar(a.reputation, a.status === "flagged")}</td>
+              <td>${outcomeBadge(a.status)}</td>
+            </tr>
+          `;
+        }).join("");
+
+        renderAgentInspector();
+      }
+
+      function renderAgentInspector() {
+        const agent = state.agents.find((a) => a.id === selectedAgentId) || state.agents[0];
+        if (!agent) return;
+        const rep = state.reputation[agent.id];
+        const caps = agent.capabilities.map((c) => `<span class="cap-tag">${esc(c)}</span>`).join("");
+        const perms = agent.permissions.map((p) => `<span class="cap-tag">${esc(p)}</span>`).join("");
+        const flags = agent.flags.length
+          ? `<div style="margin-top:8px;">${agent.flags.map((f) => `<span class="badge badge-warn" style="margin-right:4px;">${esc(f)}</span>`).join("")}</div>`
+          : "";
+
+        let breakdownHtml = "";
+        if (rep && rep.is_anchor) {
+          breakdownHtml = `<div class="formula-box">Root cryptographic trust anchor (anchored at 100.0 for verifying and signing receipts).</div>`;
+        } else if (rep && rep.breakdown.length) {
+          breakdownHtml = `
+            <div class="table-wrap" style="margin-top:8px; border:1px solid var(--border); border-radius:4px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Receipt</th>
+                    <th>Outcome</th>
+                    <th>Age</th>
+                    <th>Decay</th>
+                    <th>Diff.</th>
+                    <th>CP wt</th>
+                    <th>Contrib.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rep.breakdown.map((b) => `
+                    <tr>
+                      <td class="mono">${esc(b.receipt_id)}</td>
+                      <td>${outcomeBadge(b.outcome)}</td>
+                      <td class="num">${b.age_days.toFixed(0)}d</td>
+                      <td class="num">${b.decay.toFixed(2)}</td>
+                      <td class="num">${b.difficulty.toFixed(1)}</td>
+                      <td class="num">${b.counterparty_weight.toFixed(2)}</td>
+                      <td class="num" style="color:${b.contribution >= 0 ? "var(--ok)" : "var(--danger)"}; font-weight:600;">${b.contribution >= 0 ? "+" : ""}${b.contribution.toFixed(2)}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+            <div class="muted num" style="margin-top:6px; font-size:12px;">
+              Effective sum: ${rep.effective_sum.toFixed(3)} / (weight ${rep.total_weight.toFixed(3)} + prior ${rep.prior_weight}) = <strong>${rep.score.toFixed(2)}</strong>
+            </div>
+          `;
+        } else {
+          breakdownHtml = `<div class="formula-box">Zero valid signed receipts. Reputation is strictly 0.00.</div>`;
+        }
+
+        $("agentInspector").innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:10px;">
+            <div>
+              <div style="font-size:16px; font-weight:650;">${esc(agent.name)}</div>
+              <div class="muted" style="font-size:12.5px;">${esc(agent.role)} owned by ${esc(agent.owner)}</div>
+            </div>
+            ${outcomeBadge(agent.status)}
+          </div>
+          <p style="margin:0 0 12px; font-size:13px;">${esc(agent.description || "No description.")}</p>
+          <div style="margin-bottom:10px;">
+            <div class="muted" style="font-size:11.5px; margin-bottom:3px;">Public key fingerprint (HMAC secret stays server-side)</div>
+            <div class="mono" style="background:var(--canvas); border:1px solid var(--border); padding:5px 8px; border-radius:4px;">${esc(agent.key_fingerprint)}</div>
+          </div>
+          <div class="form-row" style="margin-bottom:10px;">
+            <div>
+              <div class="muted" style="font-size:11.5px; margin-bottom:3px;">Capabilities</div>
+              <div>${caps || "—"}</div>
+            </div>
+            <div>
+              <div class="muted" style="font-size:11.5px; margin-bottom:3px;">Permissions</div>
+              <div>${perms || "—"}</div>
+            </div>
+          </div>
+          ${flags}
+          <div style="margin-top:14px; border-top:1px solid var(--border); padding-top:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+              <strong style="font-size:13px;">Reputation breakdown</strong>
+              <span class="num" style="font-size:15px; font-weight:650;">${agent.reputation.toFixed(2)} / 100</span>
+            </div>
+            ${breakdownHtml}
+          </div>
+        `;
+      }
+
+      function renderReceipts() {
+        const revSel = $("revReviewer");
+        const tgtSel = $("revTarget");
+        const prevRev = revSel.value;
+        const prevTgt = tgtSel.value;
+        const nonRoot = state.agents.filter((a) => a.id !== "network-root");
+        const opts = nonRoot.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.id)})</option>`).join("");
+        revSel.innerHTML = opts;
+        tgtSel.innerHTML = opts;
+        if (prevRev && nonRoot.some((a) => a.id === prevRev)) revSel.value = prevRev;
+        else if (nonRoot.some((a) => a.id === "sybil-a")) revSel.value = "sybil-a";
+        if (prevTgt && nonRoot.some((a) => a.id === prevTgt)) tgtSel.value = prevTgt;
+        else if (nonRoot.some((a) => a.id === "sybil-b")) tgtSel.value = "sybil-b";
+
+        $("receiptsHeaderMeta").textContent = `${state.receipts.length} signed receipts in ledger`;
+        $("receiptsTableBody").innerHTML = state.receipts.map((r) => `
+          <tr>
+            <td class="mono">${esc(r.receipt_id)}</td>
+            <td><strong>${esc(r.task_title)}</strong><div class="mono muted" style="font-size:11px;">${esc(r.task_id)}</div></td>
+            <td>${esc(r.agent_name)}</td>
+            <td>${esc(r.counterparty_name)}</td>
+            <td>${outcomeBadge(r.outcome)}</td>
+            <td class="num">${Number(r.difficulty).toFixed(1)}</td>
+            <td class="num">${Number(r.quality_score).toFixed(2)}</td>
+            <td>${r.signature_valid ? `<span class="badge badge-ok">HMAC ok</span>` : `<span class="badge badge-danger">Invalid</span>`}</td>
+            <td class="muted" style="font-size:12px; white-space:nowrap;">${esc(r.timestamp.replace("T", " ").replace("Z", ""))}</td>
+          </tr>
+        `).join("");
+      }
+
+      function renderTeamworkResult(res) {
+        if (!res) return;
+        const handoffsHtml = res.handoffs.map((h) => `
+          <div class="timeline-step">
+            <div class="step-num">${h.step}</div>
+            <div class="step-card">
+              <div class="step-head">
+                <span class="step-title">${esc(h.from_name)} to ${esc(h.to_name)} — ${esc(h.action.replace(/_/g, " "))}</span>
+                ${h.signature_valid ? `<span class="badge badge-ok">Signed</span>` : `<span class="badge badge-danger">Invalid sig</span>`}
+              </div>
+              <div style="font-size:12.5px; margin-bottom:4px;">${esc(h.summary)}</div>
+              <div class="mono muted" style="font-size:11px;">HMAC: ${esc(h.signature)}</div>
+            </div>
+          </div>
+        `).join("");
+
+        const checksHtml = res.verification.checks.map((c) => `
+          <div class="check-row">
+            ${c.passed ? `<span class="badge badge-ok">Pass</span>` : `<span class="badge badge-danger">Fail</span>`}
+            <div><strong>${esc(c.name)}</strong> — <span class="muted">${esc(c.detail)}</span></div>
+          </div>
+        `).join("");
+
+        const deltasHtml = Object.values(res.reputation_changes).map((d) => `
+          <div class="delta-box">
+            <div class="delta-label">${esc(d.name)}</div>
+            <div class="delta-nums">${d.before.toFixed(2)} → ${d.after.toFixed(2)} <span class="${d.delta >= 0 ? "delta-ok" : "delta-bad"}" style="font-size:13px;">(${d.delta >= 0 ? "+" : ""}${d.delta.toFixed(2)})</span></div>
+          </div>
+        `).join("");
+
+        const roleDiscovery = Object.entries(res.discovery).map(([role, list]) => {
+          const top = list.find((c) => c.eligible);
+          const runner = list.filter((c) => c.eligible)[1];
+          return `
+            <tr>
+              <td><strong>${esc(role)}</strong></td>
+              <td>${top ? `${esc(top.name)} <span class="muted num">(fit ${(top.capability_fit * 100).toFixed(0)}%, rep ${top.reputation.toFixed(1)}, score ${top.combined_score.toFixed(3)})</span>` : "None"}</td>
+              <td class="muted">${runner ? `${esc(runner.name)} (score ${runner.combined_score.toFixed(3)})` : "—"}</td>
+            </tr>
+          `;
+        }).join("");
+
+        $("teamworkOutput").innerHTML = `
+          <div class="grid-2">
+            <div class="stack">
+              <div class="panel">
+                <div class="panel-header">
+                  <h2>Signed handoffs (${esc(res.task.task_id)})</h2>
+                  ${outcomeBadge(res.task.outcome)}
+                </div>
+                <div class="panel-body">
+                  <div class="timeline">${handoffsHtml}</div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-header">
+                  <h2>Auto-discovery selections</h2>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>Role</th><th>Auto-selected (#1)</th><th>Runner-up</th></tr></thead>
+                    <tbody>${roleDiscovery}</tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="stack">
+              <div class="panel">
+                <div class="panel-header">
+                  <h2>Generated structured brief</h2>
+                  <span class="muted num" style="font-size:12px;">${res.verification.word_count} words</span>
+                </div>
+                <div class="panel-body">
+                  <div class="brief-box">${esc(res.brief_markdown)}</div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-header">
+                  <h2>Verifier checklist</h2>
+                  <span class="num" style="font-size:12.5px; font-weight:600;">Quality: ${res.verification.quality_score.toFixed(2)}</span>
+                </div>
+                <div class="panel-body">${checksHtml}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Trust receipts minted (${res.receipts_minted.length}) and reputation updates</h2>
+            </div>
+            <div class="panel-body">
+              <div class="delta-grid">${deltasHtml}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderTrustGraph() {
+        const svg = $("trustGraphSvg");
+        if (!state || !svg) return;
+        const g = state.trust_graph;
+        const showAttacks = $("toggleAttackEdges").checked;
+
+        const W = 720, H = 480;
+        const cx = W / 2, cy = H / 2 + 12;
+
+        // Deterministic, overlap-free layout
+        const positions = {
+          "network-root": { x: cx, y: 66 },
+          "verifier": { x: cx - 125, y: 158 },
+          "scout": { x: cx + 125, y: 158 },
+          "analyst": { x: cx + 165, y: 295 },
+          "writer": { x: cx - 120, y: 315 },
+          "flint": { x: 105, y: 225 },
+          "mallory": { x: 615, y: 225 },
+          "sybil-a": { x: 250, y: 422 },
+          "sybil-b": { x: 470, y: 422 },
+        };
+
+        // Place any newly registered custom agents on the outer arc
+        const customNodes = g.nodes.filter((n) => !positions[n.id]);
+        customNodes.forEach((n, idx) => {
+          const angle = Math.PI * (0.15 + 0.7 * ((idx + 1) / (customNodes.length + 1)));
+          positions[n.id] = {
+            x: cx + Math.cos(angle) * 285,
+            y: 120 + Math.sin(angle) * 260,
+          };
+        });
+
+        // Aggregate parallel receipt edges with slight curve offset so every edge is clickable
+        const pairCounts = {};
+        const pairIdx = {};
+        g.edges.forEach((e) => {
+          const key = [e.source, e.target].sort().join("|");
+          pairCounts[key] = (pairCounts[key] || 0) + 1;
+        });
+
+        let defs = `
+          <defs>
+            <marker id="arrowOk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1f5d6b"></path>
+            </marker>
+            <marker id="arrowSlash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a63232"></path>
+            </marker>
+            <marker id="arrowAttack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8f5d14"></path>
+            </marker>
+          </defs>
+        `;
+
+        let edgesSvg = "";
+        g.edges.forEach((e) => {
+          const p1 = positions[e.source];
+          const p2 = positions[e.target];
+          if (!p1 || !p2) return;
+          const key = [e.source, e.target].sort().join("|");
+          const total = pairCounts[key] || 1;
+          const i = pairIdx[key] || 0;
+          pairIdx[key] = i + 1;
+
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const nx = -dy / len;
+          const ny = dx / len;
+          const spread = (i - (total - 1) / 2) * 18;
+          const mx = (p1.x + p2.x) / 2 + nx * spread;
+          const my = (p1.y + p2.y) / 2 + ny * spread;
+
+          // Pull endpoints back slightly to node borders
+          const pad1 = 27;
+          const pad2 = 30;
+          const sx = p1.x + (dx / len) * pad1;
+          const sy = p1.y + (dy / len) * pad1;
+          const tx = p2.x - (dx / len) * pad2;
+          const ty = p2.y - (dy / len) * pad2;
+
+          const isSlash = e.outcome === "slashed";
+          const isSelected = selectedGraphItem && selectedGraphItem.type === "edge" && selectedGraphItem.id === e.id;
+          const stroke = isSlash ? "#a63232" : "#1f5d6b";
+          const dash = isSlash ? 'stroke-dasharray="5 4"' : "";
+          const sw = isSelected ? 3.2 : Math.max(1.2, Math.min(2.8, e.difficulty * 1.1));
+          const op = selectedGraphItem && !isSelected
+            ? (selectedGraphItem.type === "node" && (e.source === selectedGraphItem.id || e.target === selectedGraphItem.id) ? 0.92 : 0.2)
+            : 0.68;
+
+          edgesSvg += `<path class="graph-edge" data-edge-id="${esc(e.id)}" d="M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${sw}" ${dash} stroke-opacity="${op}" marker-end="url(#${isSlash ? "arrowSlash" : "arrowOk"})"></path>`;
+          // Invisible wider hit path for easier clicking
+          edgesSvg += `<path class="graph-edge" data-edge-id="${esc(e.id)}" d="M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}" fill="none" stroke="transparent" stroke-width="11"></path>`;
+        });
+
+        if (showAttacks && g.attack_edges.length) {
+          g.attack_edges.slice(0, 6).forEach((ae) => {
+            const p1 = positions[ae.source];
+            const p2 = positions[ae.target];
+            if (!p1 || !p2) return;
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const sx = p1.x + (dx / len) * 26;
+            const sy = p1.y + (dy / len) * 26;
+            const tx = p2.x - (dx / len) * 30;
+            const ty = p2.y - (dy / len) * 30;
+            const mx = (sx + tx) / 2;
+            const my = (sy + ty) / 2 - 22;
+            edgesSvg += `<path d="M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}" fill="none" stroke="#8f5d14" stroke-width="1.8" stroke-dasharray="3 4" marker-end="url(#arrowAttack)"></path>`;
+          });
+        }
+
+        let nodesSvg = "";
+        g.nodes.forEach((n) => {
+          const p = positions[n.id];
+          if (!p) return;
+          const r = n.is_anchor ? 24 : Math.max(18, Math.min(25, 17 + (n.reputation / 100) * 8));
+          const isSelected = selectedGraphItem && selectedGraphItem.type === "node" && selectedGraphItem.id === n.id;
+
+          let fill = "#ffffff";
+          let stroke = "#1f5d6b";
+          let textCol = "#1c232b";
+          if (n.is_anchor) {
+            fill = "#1f5d6b";
+            stroke = "#174954";
+            textCol = "#ffffff";
+          } else if (n.status === "flagged") {
+            fill = "#fbf0f0";
+            stroke = "#a63232";
+          } else if (n.reputation === 0) {
+            fill = "#f0f2f4";
+            stroke = "#8e99a6";
+          }
+
+          const ring = isSelected ? `<circle cx="${p.x}" cy="${p.y}" r="${r + 5}" fill="none" stroke="#1f5d6b" stroke-width="2" stroke-opacity="0.45"></circle>` : "";
+          nodesSvg += `
+            <g class="graph-node" data-node-id="${esc(n.id)}">
+              ${ring}
+              <circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${isSelected ? 2.5 : 1.7}"></circle>
+              <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="${textCol}">${n.reputation.toFixed(0)}</text>
+              <text x="${p.x}" y="${p.y + r + 15}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#1c232b">${esc(n.name)}</text>
+              <text x="${p.x}" y="${p.y + r + 28}" text-anchor="middle" font-size="10.5" fill="#5c6773">${esc(n.status === "flagged" ? "flagged" : n.role)}</text>
+            </g>
+          `;
+        });
+
+        svg.innerHTML = defs + edgesSvg + nodesSvg;
+        renderGraphInspector();
+      }
+
+      function renderGraphInspector() {
+        const box = $("graphInspector");
+        if (!selectedGraphItem) {
+          box.innerHTML = `<div class="empty-state">Click an agent node to inspect its reputation math, or click a receipt edge to verify its signature and weight.</div>`;
+          return;
+        }
+        if (selectedGraphItem.type === "node") {
+          const agent = state.agents.find((a) => a.id === selectedGraphItem.id);
+          const rep = state.reputation[selectedGraphItem.id];
+          if (!agent) return;
+          const rows = rep && rep.breakdown.length
+            ? rep.breakdown.map((b) => `
+              <tr>
+                <td class="mono">${esc(b.receipt_id)}</td>
+                <td>${outcomeBadge(b.outcome)}</td>
+                <td class="num">${b.effective_weight.toFixed(2)}</td>
+                <td class="num" style="color:${b.contribution >= 0 ? "var(--ok)" : "var(--danger)"};">${b.contribution >= 0 ? "+" : ""}${b.contribution.toFixed(2)}</td>
+              </tr>
+            `).join("")
+            : `<tr><td colspan="4" class="muted">No signed receipts yet.</td></tr>`;
+
+          box.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <strong style="font-size:15px;">${esc(agent.name)}</strong>
+              ${outcomeBadge(agent.status)}
+            </div>
+            <div class="muted" style="font-size:12.5px; margin-bottom:10px;">
+              Reputation: <strong class="num" style="color:var(--ink);">${agent.reputation.toFixed(2)}</strong> (${agent.verified_count} verified, ${agent.slashed_count} slashed)
+            </div>
+            <div class="mono muted" style="font-size:11.5px; margin-bottom:12px;">${esc(agent.key_fingerprint)}</div>
+            <div class="table-wrap" style="border:1px solid var(--border); border-radius:4px;">
+              <table>
+                <thead><tr><th>Receipt</th><th>Outcome</th><th>Wt.</th><th>Contrib.</th></tr></thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          `;
+        } else {
+          const r = state.receipts.find((x) => x.receipt_id === selectedGraphItem.id);
+          if (!r) return;
+          box.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span class="mono" style="font-weight:600;">${esc(r.receipt_id)}</span>
+              ${outcomeBadge(r.outcome)}
+            </div>
+            <div style="font-size:13px; font-weight:600; margin-bottom:4px;">${esc(r.task_title)}</div>
+            <p class="muted" style="margin:0 0 10px; font-size:12.5px;">${esc(r.notes)}</p>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:12.5px; margin-bottom:10px;">
+              <div><span class="muted">From (counterparty):</span><br><strong>${esc(r.counterparty_name)}</strong></div>
+              <div><span class="muted">To (agent):</span><br><strong>${esc(r.agent_name)}</strong></div>
+              <div><span class="muted">Difficulty:</span> <strong class="num">${r.difficulty.toFixed(2)}</strong></div>
+              <div><span class="muted">Quality score:</span> <strong class="num">${r.quality_score.toFixed(2)}</strong></div>
+            </div>
+            <div class="formula-box">
+              <div style="margin-bottom:3px;"><strong>Signature check:</strong> ${r.signature_valid ? "Valid HMAC-SHA256" : "INVALID"}</div>
+              <div class="mono muted" style="word-break:break-all; font-size:11px;">${esc(r.signature)}</div>
+            </div>
+          `;
+        }
+      }
+
+      function renderAttacks() {
+        const container = $("attackResultsList");
+        if (!state.attack_results.length) {
+          container.innerHTML = `<div class="panel"><div class="panel-body empty-state">No attack drills run yet in this session. Select any drill above to see what was tried, how the network responded, and before/after reputation changes.</div></div>`;
+          return;
+        }
+        container.innerHTML = state.attack_results.map((res) => {
+          const ar = res.attacker_reputation;
+          const steps = res.how_network_responded.map((s) => `<li style="margin-bottom:4px;">${esc(s)}</li>`).join("");
+          let extraDelta = "";
+          if (res.victim_reputation) {
+            const vr = res.victim_reputation;
+            extraDelta += `
+              <div class="delta-box">
+                <div class="delta-label">Target (${esc(res.target_name)})</div>
+                <div class="delta-nums">${vr.before.toFixed(2)} → ${vr.after.toFixed(2)} <span class="muted" style="font-size:12.5px;">(${vr.delta >= 0 ? "+" : ""}${vr.delta.toFixed(2)})</span></div>
+              </div>
+            `;
+          }
+          if (res.secondary_reputation) {
+            const sr = res.secondary_reputation;
+            extraDelta += `
+              <div class="delta-box">
+                <div class="delta-label">Partner (${esc(sr.name)})</div>
+                <div class="delta-nums">${sr.before.toFixed(2)} → ${sr.after.toFixed(2)} <span class="muted" style="font-size:12.5px;">(${sr.delta >= 0 ? "+" : ""}${sr.delta.toFixed(2)})</span></div>
+              </div>
+            `;
+          }
+          if (res.replacement_reputation) {
+            const rr = res.replacement_reputation;
+            extraDelta += `
+              <div class="delta-box">
+                <div class="delta-label">Reassigned to (${esc(rr.name)})</div>
+                <div class="delta-nums">${rr.before.toFixed(2)} → ${rr.after.toFixed(2)} <span class="delta-ok" style="font-size:12.5px;">(${rr.delta >= 0 ? "+" : ""}${rr.delta.toFixed(2)})</span></div>
+              </div>
+            `;
+          }
+
+          let evidenceHtml = "";
+          if (res.evidence && res.evidence.attempts) {
+            evidenceHtml = `
+              <div class="table-wrap" style="border:1px solid var(--border); border-radius:4px; margin-top:10px;">
+                <table>
+                  <thead><tr><th>Reviewer</th><th>Target</th><th>Task ID</th><th>Result</th><th>Reason</th></tr></thead>
+                  <tbody>
+                    ${res.evidence.attempts.map((a) => `
+                      <tr>
+                        <td>${esc(a.reviewer)}</td>
+                        <td>${esc(a.target)}</td>
+                        <td class="mono">${esc(a.task_id)}</td>
+                        <td>${a.accepted ? outcomeBadge("ok") : outcomeBadge("rejected")}</td>
+                        <td class="muted">${esc(a.reason)}</td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            `;
+          } else if (res.evidence && res.evidence.failed_checks) {
+            evidenceHtml = `
+              <div style="margin-top:10px; border:1px solid var(--border); border-radius:4px; padding:10px 12px;">
+                <div style="font-size:12px; font-weight:600; margin-bottom:4px;">Verifier checks on rejected deliverable</div>
+                ${res.evidence.failed_checks.map((c) => `
+                  <div class="check-row">
+                    ${c.passed ? `<span class="badge badge-ok">Pass</span>` : `<span class="badge badge-danger">Fail</span>`}
+                    <div><strong>${esc(c.name)}</strong> — <span class="muted">${esc(c.detail)}</span></div>
+                  </div>
+                `).join("")}
+              </div>
+            `;
+          }
+
+          return `
+            <div class="panel">
+              <div class="panel-header">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <h2>${esc(res.title)}</h2>
+                  ${outcomeBadge(res.status)}
+                </div>
+                <span class="muted" style="font-size:12px;">${esc(res.timestamp.replace("T", " ").replace("Z", " UTC"))}</span>
+              </div>
+              <div class="panel-body">
+                <div style="margin-bottom:10px;">
+                  <div class="muted" style="font-size:12px; font-weight:500;">What was tried</div>
+                  <div style="font-size:13px; margin-top:2px;">${esc(res.what_was_tried)}</div>
+                </div>
+                <div class="delta-grid">
+                  <div class="delta-box">
+                    <div class="delta-label">Attacker (${esc(res.attacker_name)})</div>
+                    <div class="delta-nums">${ar.before.toFixed(2)} → ${ar.after.toFixed(2)} <span class="${ar.delta < 0 ? "delta-bad" : "muted"}" style="font-size:12.5px;">(${ar.delta >= 0 ? "+" : ""}${ar.delta.toFixed(2)})</span></div>
+                  </div>
+                  ${extraDelta}
+                </div>
+                <div style="margin-top:8px;">
+                  <div class="muted" style="font-size:12px; font-weight:500; margin-bottom:4px;">How the network responded</div>
+                  <ul style="margin:0; padding-left:18px; font-size:13px;">${steps}</ul>
+                </div>
+                ${evidenceHtml}
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function renderAuditLog() {
+        const actorSelect = $("auditActorFilter");
+        const prevActor = actorSelect.value;
+        const actors = Array.from(new Set(state.audit_log.map((e) => e.actor_id)));
+        actorSelect.innerHTML = `<option value="">All actors</option>` + actors.map((aid) => {
+          const ag = state.agents.find((a) => a.id === aid);
+          return `<option value="${esc(aid)}">${esc(ag ? ag.name : aid)}</option>`;
+        }).join("");
+        if (prevActor && actors.includes(prevActor)) actorSelect.value = prevActor;
+
+        const outFilter = $("auditOutcomeFilter").value;
+        const actFilter = actorSelect.value;
+        const filtered = state.audit_log.filter((e) => {
+          if (outFilter && e.outcome !== outFilter) return false;
+          if (actFilter && e.actor_id !== actFilter) return false;
+          return true;
+        });
+
+        $("auditTableBody").innerHTML = filtered.map((e) => `
+          <tr>
+            <td class="muted num" style="white-space:nowrap; font-size:12px;">${esc(e.timestamp.slice(11, 19))}</td>
+            <td><strong>${esc(e.actor_name)}</strong></td>
+            <td class="muted">${esc(e.action.replace(/_/g, " "))}</td>
+            <td>${outcomeBadge(e.outcome)}</td>
+            <td>${esc(e.reason)}</td>
+            <td>${e.signature_valid === true ? `<span class="badge badge-ok">Valid</span>` : e.signature_valid === false ? `<span class="badge badge-danger">Fail</span>` : `<span class="muted">—</span>`}</td>
+          </tr>
+        `).join("") || `<tr><td colspan="6" class="empty-state">No audit events match the current filter.</td></tr>`;
+      }
+
+      // Actions
+      async function runAttack(name) {
+        const { data } = await api(`/api/attacks/${encodeURIComponent(name)}`, { method: "POST", body: "{}" });
+        if (data.halted) {
+          toast(data.reason || "Blocked by kill switch.", true);
+          await loadState();
+          return;
+        }
+        toast(`${data.title} blocked.`);
+        await loadState();
+        if (currentView !== "overview") setView("attacks");
+      }
+
+      async function runTeamwork(switchView = true) {
+        const title = $("twTitle").value.trim() || state.defaults.task_title;
+        const source_notes = $("twNotes").value.trim() || state.defaults.source_notes;
+        const difficulty = parseFloat($("twDifficulty").value || "1.6");
+        const { data } = await api("/api/teamwork", {
+          method: "POST",
+          body: JSON.stringify({ title, source_notes, difficulty }),
+        });
+        if (data.halted) {
+          toast(data.reason || "Blocked by kill switch.", true);
+          await loadState();
+          return;
+        }
+        lastTeamworkResult = data;
+        if (switchView) setView("teamwork");
+        renderTeamworkResult(data);
+        toast(`Completed ${data.task.task_id}: ${data.receipts_minted.length} Trust Receipts minted.`);
+        await loadState();
+      }
+
+      async function toggleKillSwitch(forceHalted) {
+        const target = typeof forceHalted === "boolean" ? forceHalted : !state.halted;
+        await api("/api/kill-switch", {
+          method: "POST",
+          body: JSON.stringify({
+            halted: target,
+            reason: target ? "Manual halt from AgentMesh control bar" : "",
+          }),
+        });
+        toast(target ? "All agent activity halted." : "Network resumed.");
+        await loadState();
+      }
+
+      // Event wiring
+      document.addEventListener("click", async (ev) => {
+        const navBtn = ev.target.closest(".nav-btn");
+        if (navBtn) {
+          setView(navBtn.dataset.view);
+          return;
+        }
+        const goto = ev.target.closest("[data-goto]");
+        if (goto) {
+          setView(goto.dataset.goto);
+          return;
+        }
+        const atkBtn = ev.target.closest("[data-run-attack]");
+        if (atkBtn) {
+          atkBtn.disabled = true;
+          try { await runAttack(atkBtn.dataset.runAttack); } finally { atkBtn.disabled = false; }
+          return;
+        }
+        const inspectRow = ev.target.closest("[data-inspect-agent]");
+        if (inspectRow) {
+          selectedAgentId = inspectRow.dataset.inspectAgent;
+          setView("agents");
+          renderAgents();
+          return;
+        }
+        const selectRow = ev.target.closest("[data-select-agent]");
+        if (selectRow) {
+          selectedAgentId = selectRow.dataset.selectAgent;
+          renderAgents();
+          return;
+        }
+        const gNode = ev.target.closest(".graph-node");
+        if (gNode) {
+          selectedGraphItem = { type: "node", id: gNode.dataset.nodeId };
+          renderTrustGraph();
+          return;
+        }
+        const gEdge = ev.target.closest(".graph-edge");
+        if (gEdge) {
+          selectedGraphItem = { type: "edge", id: gEdge.dataset.edgeId };
+          renderTrustGraph();
+          return;
+        }
+      });
+
+      $("killSwitchBtn").addEventListener("click", () => toggleKillSwitch());
+      $("resumeBannerBtn").addEventListener("click", () => toggleKillSwitch(false));
+      $("resetDemoBtn").addEventListener("click", async () => {
+        await api("/api/reset", { method: "POST", body: "{}" });
+        selectedGraphItem = null;
+        lastTeamworkResult = null;
+        $("teamworkOutput").innerHTML = `<div class="panel"><div class="panel-body empty-state">Demo reset. Run the pipeline to inspect automatic discovery, handoffs, and minted Trust Receipts.</div></div>`;
+        toast("Demo state reset to initial seed.");
+        await loadState();
+      });
+
+      $("overviewRunTeamworkBtn").addEventListener("click", () => runTeamwork(true));
+      $("restoreNotesBtn").addEventListener("click", () => {
+        $("twTitle").value = state.defaults.task_title;
+        $("twNotes").value = state.defaults.source_notes;
+      });
+      $("teamworkForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await runTeamwork(true);
+      });
+
+      $("runAllAttacksBtn").addEventListener("click", async (e) => {
+        e.target.disabled = true;
+        try {
+          for (const name of ["impersonation", "fake-reviews", "bad-work"]) {
+            const { data } = await api(`/api/attacks/${name}`, { method: "POST", body: "{}" });
+            if (data.halted) {
+              toast(data.reason || "Blocked by kill switch.", true);
+              break;
+            }
+          }
+          await loadState();
+          toast("Completed attack drill suite.");
+        } finally {
+          e.target.disabled = false;
+        }
+      });
+
+      $("registerAgentForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const { data } = await api("/api/agents", {
+          method: "POST",
+          body: JSON.stringify({
+            name: $("regName").value,
+            owner: $("regOwner").value,
+            role: $("regRole").value,
+            capabilities: $("regCaps").value,
+            description: $("regDesc").value,
+          }),
+        });
+        if (data.halted || !data.ok) {
+          toast(data.reason || data.error || "Could not register agent.", true);
+          await loadState();
+          return;
+        }
+        selectedAgentId = data.agent.id;
+        e.target.reset();
+        toast(`Registered ${data.agent.name} (reputation 0.0 until receipts earned).`);
+        await loadState();
+      });
+
+      $("discoverForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const { data } = await api("/api/discover", {
+          method: "POST",
+          body: JSON.stringify({ required_capabilities: $("discoverCaps").value }),
+        });
+        if (data.halted) {
+          $("discoverResult").innerHTML = `<div class="formula-box" style="color:var(--danger);">${esc(data.reason)}</div>`;
+          await loadState();
+          return;
+        }
+        const rows = data.candidates.slice(0, 6).map((c) => `
+          <tr>
+            <td><strong>${esc(c.name)}</strong></td>
+            <td class="num">${(c.capability_fit * 100).toFixed(0)}%</td>
+            <td class="num">${c.reputation.toFixed(1)}</td>
+            <td class="num"><strong>${c.combined_score.toFixed(3)}</strong></td>
+            <td>${c.eligible ? `<span class="badge badge-ok">Eligible</span>` : `<span class="badge badge-neutral">Excluded</span>`} <span class="muted" style="font-size:12px;">${esc(c.reason)}</span></td>
+          </tr>
+        `).join("");
+        $("discoverResult").innerHTML = `
+          <div style="font-size:12.5px; margin-bottom:6px;">Auto-selected: <strong>${data.selected_agent ? esc(data.selected_agent.name) : "None"}</strong></div>
+          <div class="table-wrap" style="border:1px solid var(--border); border-radius:4px;">
+            <table>
+              <thead><tr><th>Agent</th><th>Fit</th><th>Rep.</th><th>Score</th><th>Reason</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        `;
+        await loadState();
+      });
+
+      $("reviewTestForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const { data } = await api("/api/reviews", {
+          method: "POST",
+          body: JSON.stringify({
+            reviewer_id: $("revReviewer").value,
+            target_id: $("revTarget").value,
+            task_id: $("revTask").value,
+            rating: parseInt($("revRating").value, 10) || 5,
+            comment: $("revComment").value,
+          }),
+        });
+        const color = data.ok ? "var(--ok)" : "var(--danger)";
+        $("reviewTestResult").innerHTML = `<div class="formula-box" style="color:${color};">${esc(data.ok ? "Review accepted as annotation (receipt verified; reputation still derived strictly from receipts)." : (data.reason || data.error))}</div>`;
+        await loadState();
+      });
+
+      $("sendUnsignedBtn").addEventListener("click", async () => {
+        const { data } = await api("/api/action", {
+          method: "POST",
+          body: JSON.stringify({ sender_id: "scout", action: "publish_brief", payload: { note: "unsigned" } }),
+        });
+        $("sigTestResult").innerHTML = `<div class="formula-box" style="color:var(--danger);">${esc(data.reason || data.error)}</div>`;
+        await loadState();
+      });
+
+      $("sendWrongSigBtn").addEventListener("click", async () => {
+        const { data } = await api("/api/action", {
+          method: "POST",
+          body: JSON.stringify({
+            sender_id: "scout",
+            action: "publish_brief",
+            payload: { note: "forged" },
+            timestamp: Date.now() / 1000,
+            nonce: "manual-" + Math.random().toString(16).slice(2, 10),
+            signature: "deadbeef".repeat(8),
+          }),
+        });
+        $("sigTestResult").innerHTML = `<div class="formula-box" style="color:var(--danger);">${esc(data.reason || data.error)}</div>`;
+        await loadState();
+      });
+
+      $("toggleAttackEdges").addEventListener("change", renderTrustGraph);
+      $("auditOutcomeFilter").addEventListener("change", renderAuditLog);
+      $("auditActorFilter").addEventListener("change", renderAuditLog);
+
+      loadState().catch((err) => {
+        toast("Failed to load AgentMesh state: " + err.message, true);
+      });
+    })();
+  </script>
+</body>
+</html>
